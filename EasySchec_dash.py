@@ -19,6 +19,8 @@ import os
 import re
 import math
 from math import pi   # 👈 AÑADIR ESTA LÍNEA
+import base64 # <--- AGREGAR ESTO AL INICIO
+import io
 import json
 from datetime import datetime
 
@@ -708,18 +710,19 @@ def layout_panel_volumenes():
         ]
     )
 
-
 def layout_principal():
     # Definir ruta segura por si la variable global no existe
     ruta_proyectos = PROJECTS_DIR if 'PROJECTS_DIR' in globals() else "./proyectos"
 
     return dbc.Container(
-        style={"padding": "0.5rem 0.75rem", 
-            "backgroundColor": "#f0f2f5",  # <--- Color Gris (puedes probar #f0f2f5 o #dcdcdc)
-            "minHeight": "100vh"           # <--- Asegura que el gris cubra toda la altura de la pantalla
+        style={
+            "padding": "0.5rem 0.75rem", 
+            "backgroundColor": "#f0f2f5",
+            "minHeight": "100vh"
         },
+        
         children=[
-            # 1. STORES (Memoria del navegador)
+            # 1. STORES
             dcc.Store(id="store-datos-pozo", data={}),
             dcc.Store(id="store-casing", data=[]),
             dcc.Store(id="store-tubing", data=[]),
@@ -729,14 +732,14 @@ def layout_principal():
             dcc.Store(id="store-warnings", data=[]),
             dcc.Store(id="store-anotaciones", data=[]),
             dcc.Store(id="store-documento", data={"filename": None, "nombre": None}),
-            dcc.Store(id="store-disparos", storage_type="local"),
+            dcc.Store(id="store-disparos", data=[]),
+            dcc.Store(id="store-elevacion", data={}),
 
-            # 2. ENCABEZADO (Barra superior)
+            # 2. ENCABEZADO
             dbc.Card(
                 dbc.CardBody(
                     dbc.Row(
                         [
-                            # Título
                             dbc.Col(
                                 html.Div(
                                     [
@@ -747,55 +750,25 @@ def layout_principal():
                                 ),
                                 width="auto", className="me-4"
                             ),
-                            # Botones (Nuevo / Abrir / Guardar)
                             dbc.Col(
                                 dbc.ButtonGroup(
                                     [
-                                        # BOTÓN NUEVO: Agregamos "border-end border-light"
-                                        dbc.Button(
-                                            ["📄 Nuevo"], 
-                                            id="doc-menu-nuevo", 
-                                            color="primary", 
-                                            n_clicks=0, 
-                                            className="border-end border-light" # <--- ESTO HACE LA LÍNEA BLANCA
-                                        ),
-                                        
-                                        # BOTÓN ABRIR: Agregamos "border-end border-light"
-                                        dbc.Button(
-                                            ["📂 Abrir"], 
-                                            id="doc-menu-abrir", 
-                                            color="primary", 
-                                            n_clicks=0, 
-                                            className="border-end border-light" # <--- ESTO HACE LA LÍNEA BLANCA
-                                        ),
-                                        
-                                        # BOTÓN GUARDAR: Sin borde derecho
-                                        dbc.Button(
-                                            ["💾 Guardar"], 
-                                            id="doc-menu-guardar", 
-                                            color="primary", 
-                                            n_clicks=0
-                                        ),
-                                        
-                                        # Menú desplegable
+                                        dbc.Button(["📄 Nuevo"], id="doc-menu-nuevo", color="primary", n_clicks=0, className="border-end border-light"),
+                                        dbc.Button(["📂 Abrir"], id="doc-menu-abrir", color="primary", n_clicks=0, className="border-end border-light"),
+                                        dbc.Button(["💾 Guardar"], id="doc-menu-guardar", color="primary", n_clicks=0),
                                         dbc.DropdownMenu(
                                             [
                                                 dbc.DropdownMenuItem("Guardar como...", id="doc-menu-guardar-como"),
                                                 dbc.DropdownMenuItem(divider=True),
-                                                dbc.DropdownMenuItem("Exportar...", id="doc-menu-exportar"),
+                                                dbc.DropdownMenuItem("Exportar / Descargar...", id="doc-menu-exportar"),
                                             ],
-                                            label="▼", 
-                                            color="primary", 
-                                            caret=False,
+                                            label="▼", color="primary", caret=False,
                                         ),
                                     ],
-                                    size="sm", 
-                                    className="shadow-sm"
+                                    size="sm", className="shadow-sm"
                                 ),
-                                width="auto", 
-                                className="d-flex align-items-center"
+                                width="auto", className="d-flex align-items-center"
                             ),
-                            # Status y Autoguardado
                             dbc.Col(
                                 html.Div(
                                     [
@@ -803,7 +776,7 @@ def layout_principal():
                                         html.Div(
                                             [
                                                 dbc.Label("Autosave", html_for="autosave-toggle", className="small text-muted me-2 mb-0"),
-                                                dbc.Switch(id="autosave-toggle", value=[], className="d-inline-block"),
+                                                dbc.Checklist(id="autosave-toggle", options=[{"label": "", "value": "on"}], value=[], switch=True, inline=True),
                                             ],
                                             className="d-flex align-items-center border rounded-pill px-3 py-1 bg-light"
                                         ),
@@ -820,22 +793,38 @@ def layout_principal():
                 className="mb-3 shadow-sm border-0", style={"backgroundColor": "#ffffff"}
             ),
 
-            # 3. PANELES FLOTANTES (Ocultos)
+            # 3. PANELES FLOTANTES (ESTE ES EL CAMBIO CLAVE)
             html.Div(
                 id="panel-abrir-doc",
                 children=dbc.Card(
                     [
-                        dbc.CardHeader("📂 Abrir proyecto existente", className="fw-bold small bg-light"),
+                        dbc.CardHeader("📂 Cargar proyecto desde tu PC", className="fw-bold small bg-light"),
                         dbc.CardBody(
                             [
-                                html.Small(f"Ruta: {ruta_proyectos}", className="text-muted d-block mb-2"),
-                                dbc.InputGroup(
-                                    [
-                                        dcc.Dropdown(id="selector-doc-archivo", options=[], placeholder="Selecciona un archivo...", style={"flex": "1"}),
-                                        dbc.Button("Cargar", id="btn-cargar-proyecto", color="dark"),
-                                    ],
-                                    size="sm"
-                                )
+                                html.Small("Sube el archivo .json seleccionado:", className="text-muted d-block mb-2"),
+                                
+                                # --- CAJA PUNTEADA (UPLOAD) ---
+                                dcc.Upload(
+                                    id='upload-proyecto',
+                                    children=html.Div([
+                                        'Arrastra y suelta o ',
+                                        html.A('Selecciona un Archivo', style={"fontWeight": "bold", "textDecoration": "underline"})
+                                    ]),
+                                    style={
+                                        'width': '100%',
+                                        'height': '60px',
+                                        'lineHeight': '60px',
+                                        'borderWidth': '1px',
+                                        'borderStyle': 'dashed',
+                                        'borderRadius': '5px',
+                                        'textAlign': 'center',
+                                        'margin': '10px',
+                                        'cursor': 'pointer',
+                                        'backgroundColor': '#fafafa'
+                                    },
+                                    multiple=False
+                                ),
+                                # ------------------------------
                             ]
                         ),
                     ],
@@ -845,10 +834,10 @@ def layout_principal():
             ),
             html.Div(id="panel-guardar-doc"),
 
-            # 4. CONTENIDO PRINCIPAL (3 Columnas)
+            # 4. CONTENIDO PRINCIPAL
             dbc.Row(
                 [
-                    # --- COLUMNA 1: ESQUEMÁTICO ---
+                    # COL 1: ESQUEMÁTICO
                     dbc.Col(
                         [
                             html.Div(
@@ -875,6 +864,22 @@ def layout_principal():
                                                 switch=True, inline=True, className="mb-2"
                                             ),
                                             html.Hr(className="my-1"),
+                                            dbc.Row([
+                                                dbc.Col(html.Small("Color de Fondo:", className="text-uppercase text-muted fw-bold"), width=12),
+                                                dbc.Col(
+                                                    dcc.Dropdown(
+                                                        id="bg-color-selector",
+                                                        options=[
+                                                            {"label": "Blanco (Estándar)", "value": "white"},
+                                                            {"label": "Azul Cielo (Claro)", "value": "#E0F7FA"},
+                                                            {"label": "Gris Suave", "value": "#f8f9fa"},
+                                                            {"label": "Papel Antiguo", "value": "#faf0e6"},
+                                                            {"label": "Oscuro (Blueprint)", "value": "#2c3e50"},
+                                                        ],
+                                                        value="white", clearable=False, style={"fontSize": "12px"}
+                                                    ), width=12
+                                                )
+                                            ], className="mb-2"),
                                             html.Small("Zoom / Escala X:", className="text-uppercase text-muted fw-bold"),
                                             dcc.RangeSlider(
                                                 id="x-range", min=-3.0, max=3.0, step=0.1, value=[-2.0, 2.0],
@@ -894,7 +899,6 @@ def layout_principal():
                                                 switch=True, inline=True,
                                             ),
                                             html.Hr(className="my-1"),
-                                            # Anotaciones manuales
                                             dbc.Row([
                                                 dbc.Col([dbc.Label("Tipo"), dcc.Dropdown(id="annot-tipo", options=[{"label": "Texto", "value": "texto"}, {"label": "Línea", "value": "linea"}], value="texto", clearable=False)], md=4),
                                                 dbc.Col([dbc.Label("Prof"), dbc.Input(id="annot-prof", type="number", placeholder="0", size="sm")], md=4),
@@ -902,18 +906,14 @@ def layout_principal():
                                             ], className="mt-2"),
                                             dbc.Button("Agregar Anotación", id="btn-agregar-annot", color="secondary", size="sm", className="mt-2 w-100"),
                                             html.Div(id="annot-status", className="text-muted small mt-1"),
-                                            # Tabla anotaciones
                                             html.Div(
                                                 dash_table.DataTable(
                                                     id="tabla-anotaciones",
                                                     columns=[{"name": "Tipo", "id": "tipo"}, {"name": "Prof", "id": "prof"}, {"name": "Txt", "id": "texto"}],
                                                     data=[], editable=True, row_deletable=True, style_as_list_view=True,
-                                                    
-                                                    # --- ESTILO ACTUALIZADO ---
                                                     fixed_rows={'headers': True},
-                                                    style_header={"backgroundColor": "#fff3cd", "fontWeight": "bold", "color": "black"},
-                                                    style_cell={"fontSize": 12, "padding": "2px", "textAlign": "left", "color": "black"},
-                                                    # --------------------------
+                                                    style_header={"backgroundColor": "#fff3cd", "fontWeight": "bold", "color": "black", "fontSize": 12},
+                                                    style_cell={"fontSize": 12, "padding": "2px", "textAlign": "left", "color": "black", "fontFamily": "sans-serif"},
                                                 ),
                                                 className="mt-2 border-top"
                                             )
@@ -924,18 +924,21 @@ def layout_principal():
                                 ),
                                 id="collapse-capas", is_open=False,
                             ),
+                            dcc.Graph(
+                                id="graph-esquematico",
+                                figure=crear_figura_vacia(),
+                                style={"height": "80vh", "width": "100%", "margin": "0"},
+                                config={"toImageButtonOptions": {"format": "png", "filename": "EasySchec"}},
+                                className="shadow-sm border bg-white"
+                            ),
                         ],
-                        width=3,
+                        width=4,
                     ),
 
-                    # --- COLUMNA 2: INPUTS (TABS) ---
+                    # COL 2: TABS
                     dbc.Col(
                         [
-                            html.Div(
-                                [html.H4("Datos del pozo y completación", style={"color": "#1B4965", "marginBottom": 0})],
-                                className="mb-2",
-                            ),
-                            # Selector de unidades oculto
+                            html.Div([html.H4("Datos del pozo y completación", style={"color": "#1B4965", "marginBottom": 0})], className="mb-2"),
                             dbc.Card(
                                 dbc.CardBody(
                                     [
@@ -949,23 +952,26 @@ def layout_principal():
                                 [
                                     dcc.Tabs(
                                         id="tabs-datos", value="tab-datos-pozo",
+                                        parent_style={'backgroundColor': '#f0f2f5'},
                                         children=[
-                                            dcc.Tab(label="Datos del pozo", value="tab-datos-pozo"),
-                                            dcc.Tab(label="Casing / Liner", value="tab-casing"),
-                                            dcc.Tab(label="Tubing", value="tab-tubing"),
-                                            dcc.Tab(label="Intervenciones", value="tab-disparos"),
-                                            dcc.Tab(label="Anulares / Fluidos", value="tab-anulares"),
-                                            dcc.Tab(label="Accesorios", value="tab-accesorios"),
+                                            dcc.Tab(label="Datos del pozo", value="tab-datos-pozo", style={"color": "#1B4965", "fontWeight": "bold"}, selected_style={"backgroundColor": "#1B4965", "color": "white", "fontWeight": "bold", "borderTop": "3px solid #1985A1"}),
+                                            dcc.Tab(label="Datos de Elevación", value="tab-elevacion", style={"color": "#1B4965", "fontWeight": "bold"}, selected_style={"backgroundColor": "#1B4965", "color": "white", "fontWeight": "bold", "borderTop": "3px solid #1985A1"}),
+                                            dcc.Tab(label="Casing / Liner", value="tab-casing", style={"color": "#1B4965", "fontWeight": "bold"}, selected_style={"backgroundColor": "#1B4965", "color": "white", "fontWeight": "bold", "borderTop": "3px solid #1985A1"}),
+                                            dcc.Tab(label="Tubing", value="tab-tubing", style={"color": "#1B4965", "fontWeight": "bold"}, selected_style={"backgroundColor": "#1B4965", "color": "white", "fontWeight": "bold", "borderTop": "3px solid #1985A1"}),
+                                            dcc.Tab(
+                                                label="Intervenciones", value="tab-disparos",
+                                                style={"color": "#1B4965", "fontWeight": "bold", "display": "flex", "justifyContent": "center", "alignItems": "center"},
+                                                selected_style={"backgroundColor": "#1B4965", "color": "white", "fontWeight": "bold", "borderTop": "3px solid #1985A1", "display": "flex", "justifyContent": "center", "alignItems": "center"}
+                                            ),
+                                            dcc.Tab(label="Anulares / Fluidos", value="tab-anulares", style={"color": "#1B4965", "fontWeight": "bold"}, selected_style={"backgroundColor": "#1B4965", "color": "white", "fontWeight": "bold", "borderTop": "3px solid #1985A1"}),
+                                            dcc.Tab(label="Accesorios", value="tab-accesorios", style={"color": "#1B4965", "fontWeight": "bold"}, selected_style={"backgroundColor": "#1B4965", "color": "white", "fontWeight": "bold", "borderTop": "3px solid #1985A1"}),
                                         ],
                                     ),
-                                    html.Div(
-                                        id="tabs-content",
-                                        style={"maxHeight": "80vh", "hidden": "auto", "paddingRight": "0.5rem", "paddingTop": "0.5rem"},
-                                    ),
+                                    html.Div(id="tabs-content", style={"maxHeight": "85vh", "overflowY": "auto", "overflowX": "hidden", "paddingRight": "0.5rem", "paddingTop": "0.5rem"}),
                                 ]
                             ),
                             html.Div(id="panel-warnings", className="mt-2"),
-                            # Placeholders para callbacks
+                            # Placeholders
                             html.Div(
                                 [
                                     dbc.Input(id="proyecto-nombre", style={"display": "none"}),
@@ -977,32 +983,44 @@ def layout_principal():
                                     dbc.Input(id="input-doc-autor", style={"display": "none"}),
                                     dbc.Textarea(id="input-doc-notas", style={"display": "none"}),
                                     dbc.Button("Confirmar", id="btn-confirmar-guardar", style={"display": "none"}),
-                                    
                                 ],
                                 style={"display": "none"},
                             ),
                         ],
-                        width=6,
+                        width=4,
                     ),
 
-                    # --- COLUMNA 3: VOLÚMENES ---
+                    # COL 3: VOLÚMENES
                     dbc.Col(
                         [
                             html.H4("Volúmenes y otros cálculos", style={"color": "#1B4965"}),
-                            html.Div(
-                                id="volumenes-content",
-                                children=layout_panel_volumenes(), 
-                                style_table={
-                                                "overflowX": "auto", 
-                                                "overflowY": "auto",
-                                                "maxHeight": "75vh",  # <--- CAMBIO: De '400px' a '75vh'
-                                                "minWidth": "100%"
-                                            },
-                            ),
+                            html.Div(id="volumenes-content", children=layout_panel_volumenes(), style={"maxHeight": "80vh", "overflowY": "auto", "paddingRight": "0.5rem"}),
                         ],
                         width=3,
                     ),
                 ],
+            ),
+            
+            # --- COMPONENTES DE EXPORTACIÓN ---
+            dcc.Download(id="descarga-excel"),
+            dcc.Download(id="descarga-json"),
+
+            dbc.Modal(
+                [
+                    dbc.ModalHeader(dbc.ModalTitle("Exportar Datos")),
+                    dbc.ModalBody(
+                        [
+                            html.P("Selecciona el formato de exportación:"),
+                            dbc.Button("📊 Generar Reporte Excel (.xlsx)", id="btn-exportar-excel", color="success", className="w-100 mb-2"),
+                            dbc.Button("💾 Descargar Respaldo (.json)", id="btn-exportar-json", color="info", className="w-100"),
+                        ]
+                    ),
+                    dbc.ModalFooter(
+                        dbc.Button("Cerrar", id="btn-cerrar-exportar", className="ms-auto", n_clicks=0)
+                    ),
+                ],
+                id="modal-exportar",
+                is_open=False,
             ),
         ],
         fluid=True,
@@ -1367,17 +1385,25 @@ def layout_principal():
                 id="panel-abrir-doc",
                 children=dbc.Card(
                     [
-                        dbc.CardHeader("📂 Abrir proyecto existente", className="fw-bold small bg-light"),
+                        dbc.CardHeader("📂 Cargar proyecto desde tu PC", className="fw-bold small bg-light"),
                         dbc.CardBody(
                             [
-                                html.Small(f"Ruta: {ruta_proyectos}", className="text-muted d-block mb-2"),
-                                dbc.InputGroup(
-                                    [
-                                        dcc.Dropdown(id="selector-doc-archivo", options=[], placeholder="Selecciona un archivo...", style={"flex": "1"}),
-                                        dbc.Button("Cargar", id="btn-cargar-proyecto", color="dark"),
-                                    ],
-                                    size="sm"
-                                )
+                                html.Small("Sube el archivo .json que descargaste previamente:", className="text-muted d-block mb-2"),
+                                
+                                # --- COMPONENTE DE SUBIDA (UPLOAD) ---
+                                dcc.Upload(
+                                    id='upload-proyecto',
+                                    children=dbc.Button("Seleccionar Archivo JSON", color="dark", outline=True, className="w-100"),
+                                    multiple=False, # Solo un archivo a la vez
+                                    style={
+                                        'width': '100%',
+                                        'borderWidth': '1px',
+                                        'borderStyle': 'dashed',
+                                        'borderRadius': '5px',
+                                        'textAlign': 'center',
+                                    },
+                                ),
+                                # -------------------------------------
                             ]
                         ),
                     ],
@@ -4534,9 +4560,12 @@ def nuevo_documento(n_clicks):
 # ---------------------------------------------------
 # 2. Lógica para menú "ABRIR" (Mostrar panel)
 # ---------------------------------------------------
+# ---------------------------------------------------
+# 2. Lógica para menú "ABRIR" (Solo mostrar panel)
+# ---------------------------------------------------
 @app.callback(
-    Output("panel-abrir-doc", "children", allow_duplicate=True),
-    Output("panel-abrir-doc", "style", allow_duplicate=True), # Controlar visibilidad
+    # Solo controlamos la visibilidad (style), NO el contenido (children)
+    Output("panel-abrir-doc", "style", allow_duplicate=True), 
     Input("doc-menu-abrir", "n_clicks"),
     prevent_initial_call=True
 )
@@ -4544,32 +4573,9 @@ def mostrar_panel_abrir(n_clicks):
     if not n_clicks:
         raise PreventUpdate
     
-    # Listar archivos
-    archivos = _listar_archivos_proyecto()
-    
-    if not archivos:
-        contenido = dbc.Alert("No hay proyectos guardados.", color="warning")
-    else:
-        opciones = [{"label": f, "value": f} for f in archivos]
-        contenido = dbc.Card([
-            dbc.CardHeader("Abrir proyecto existente"),
-            dbc.CardBody([
-                dcc.Dropdown(
-                    id="selector-doc-archivo",
-                    options=opciones,
-                    placeholder="Selecciona un archivo...",
-                    className="mb-2"
-                ),
-                dbc.Button("Cargar Proyecto", id="btn-cargar-proyecto", color="primary", className="w-100")
-            ])
-        ])
+    # Simplemente hacemos visible el panel que ya contiene el dcc.Upload
+    return {"display": "block"}
 
-    # Mostrar el panel (display: block)
-    return contenido, {"display": "block"}
-
-# ---------------------------------------------------
-# 3. Lógica para botón "CARGAR" (Ejecutar carga)
-# ---------------------------------------------------
 # ---------------------------------------------------
 # 3. Lógica para botón "CARGAR" (Ejecutar carga)
 # ---------------------------------------------------
@@ -4587,20 +4593,30 @@ def mostrar_panel_abrir(n_clicks):
     Output("document-status", "children", allow_duplicate=True),
     Output("panel-abrir-doc", "style", allow_duplicate=True), # Ocultar panel
     
-    Input("btn-cargar-proyecto", "n_clicks"),
-    State("selector-doc-archivo", "value"),
+    # --- CAMBIO DE INPUT: Ahora es el contenido del Upload ---
+    Input("upload-proyecto", "contents"),
+    State("upload-proyecto", "filename"),
+    # -------------------------------------------------------
     prevent_initial_call=True
 )
-def cargar_proyecto_accion(n_clicks, archivo_sel):
-    if not n_clicks or not archivo_sel:
+
+def cargar_proyecto_accion(contents, filename):
+    if not contents:
         raise PreventUpdate
+
+    # 1. Decodificar el archivo subido
+    try:
+        content_type, content_string = contents.split(',')
+        decoded = base64.b64decode(content_string)
         
-    data = _cargar_archivo_proyecto(archivo_sel)
-    if not data:
-        # Ajustamos el número de no_updates (ahora son 11 outputs en total)
-        return [no_update]*10 + [f"Error al leer {archivo_sel}", no_update]
+        # Convertir bytes a diccionario Python
+        data = json.loads(decoded.decode('utf-8'))
+        
+    except Exception as e:
+        return [no_update]*10 + [f"❌ Error al procesar archivo: {e}", no_update]
     
-    meta = {"filename": archivo_sel, "nombre": data.get("nombre", archivo_sel)}
+    # 2. Extraer datos (Igual que antes)
+    meta = {"filename": filename, "nombre": data.get("nombre", filename)}
     
     return (
         data.get("datos_pozo", {}),
@@ -4612,11 +4628,9 @@ def cargar_proyecto_accion(n_clicks, archivo_sel):
         data.get("anotaciones", []),
         meta,
         data.get("disparos", []),
-        # --- CARGAR ELEVACIÓN ---
         data.get("elevacion", {}),
-        # ------------------------
-        f"Proyecto cargado: {archivo_sel}",
-        {"display": "none"}
+        f"✅ Proyecto cargado: {filename}",
+        {"display": "none"} # Cierra el panel
     )
 
 # ---------------------------------------------------
