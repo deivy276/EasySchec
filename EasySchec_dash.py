@@ -1291,7 +1291,7 @@ def layout_principal():
         },
         
         children=[
-            # 1. STORES
+            # 1. STORES (Memoria del navegador)
             dcc.Store(id="store-datos-pozo", data={}),
             dcc.Store(id="store-casing", data=[]),
             dcc.Store(id="store-tubing", data=[]),
@@ -1301,7 +1301,7 @@ def layout_principal():
             dcc.Store(id="store-warnings", data=[]),
             dcc.Store(id="store-anotaciones", data=[]),
             dcc.Store(id="store-documento", data={"filename": None, "nombre": None}),
-            dcc.Store(id="store-disparos", data=[]),
+            dcc.Store(id="store-disparos", data=[]), # Ya corregido a lista vacía
             dcc.Store(id="store-elevacion", data={}),
 
             # 2. ENCABEZADO
@@ -1322,14 +1322,14 @@ def layout_principal():
                             dbc.Col(
                                 dbc.ButtonGroup(
                                     [
-                                        dbc.Button(["📄 Nuevo"], id="doc-menu-nuevo", color="primary", n_clicks=0, className="border-end"),
-                                        dbc.Button(["📂 Abrir"], id="doc-menu-abrir", color="primary", n_clicks=0, className="border-end"),
+                                        dbc.Button(["📄 Nuevo"], id="doc-menu-nuevo", color="primary", n_clicks=0, className="border-end border-light"),
+                                        dbc.Button(["📂 Abrir"], id="doc-menu-abrir", color="primary", n_clicks=0, className="border-end border-light"),
                                         dbc.Button(["💾 Guardar"], id="doc-menu-guardar", color="primary", n_clicks=0),
                                         dbc.DropdownMenu(
                                             [
                                                 dbc.DropdownMenuItem("Guardar como...", id="doc-menu-guardar-como"),
                                                 dbc.DropdownMenuItem(divider=True),
-                                                dbc.DropdownMenuItem("Exportar...", id="doc-menu-exportar"),
+                                                dbc.DropdownMenuItem("Exportar / Descargar...", id="doc-menu-exportar"),
                                             ],
                                             label="▼", color="primary", caret=False,
                                         ),
@@ -1532,6 +1532,10 @@ def layout_principal():
                                     html.Div(id="proyecto-status", style={"display": "none"}),
                                     dbc.Button("Guardar", id="btn-guardar-proyecto", style={"display": "none"}),
                                     dbc.Button("Borrador", id="btn-guardar-borrador", style={"display": "none"}),
+                                    dbc.Input(id="input-doc-nombre", style={"display": "none"}),
+                                    dbc.Input(id="input-doc-autor", style={"display": "none"}),
+                                    dbc.Textarea(id="input-doc-notas", style={"display": "none"}),
+                                    dbc.Button("Confirmar", id="btn-confirmar-guardar", style={"display": "none"}),
                                 ],
                                 style={"display": "none"},
                             ),
@@ -1551,8 +1555,11 @@ def layout_principal():
             ),
             
             # --- COMPONENTES DE EXPORTACIÓN ---
-            # Deben estar DENTRO de children
             dcc.Download(id="descarga-excel"),
+            
+            # --- NUEVO COMPONENTE PARA DESCARGA JSON ---
+            dcc.Download(id="descarga-json"),
+            # -------------------------------------------
 
             dbc.Modal(
                 [
@@ -1561,6 +1568,9 @@ def layout_principal():
                         [
                             html.P("Selecciona el formato de exportación:"),
                             dbc.Button("📊 Generar Reporte Excel (.xlsx)", id="btn-exportar-excel", color="success", className="w-100 mb-2"),
+                            # --- NUEVO BOTÓN ---
+                            dbc.Button("💾 Descargar Respaldo (.json)", id="btn-exportar-json", color="info", className="w-100"),
+                            # -------------------
                         ]
                     ),
                     dbc.ModalFooter(
@@ -1573,7 +1583,6 @@ def layout_principal():
         ],
         fluid=True,
     )
-   
 # ==========================================================
 # SECCIÓN 3 · Layout dinámico (tabs, capas, unidades)
 # ==========================================================
@@ -4436,6 +4445,50 @@ def _cargar_archivo_proyecto(nombre_archivo):
     except Exception as e:
         print(f"[EasySchec] Error al cargar {ruta}: {e}")
         return None
+
+@app.callback(
+    Output("descarga-json", "data"),
+    Input("btn-exportar-json", "n_clicks"),
+    
+    # Estados de TODOS los datos
+    State("store-datos-pozo", "data"),
+    State("store-elevacion", "data"),
+    State("store-casing", "data"),
+    State("store-tubing", "data"),
+    State("store-anulares", "data"),
+    State("store-accesorios", "data"),
+    State("store-disparos", "data"),
+    State("store-unidades", "data"),
+    State("store-warnings", "data"),
+    State("store-anotaciones", "data"),
+    State("store-documento", "data"),
+    prevent_initial_call=True
+)
+def descargar_respaldo_json(n_clicks, datos_pozo, elevacion, casing, tubing, anulares, accesorios, disparos, unidades, warnings, anotaciones, doc_meta):
+    if not n_clicks:
+        return no_update
+    
+    # Obtener nombre del pozo o usar default
+    nombre_base = (datos_pozo or {}).get("pozo_nombre", "Proyecto_EasySchec")
+    nombre_archivo = f"{nombre_base}_Respaldo.json"
+
+    # Reutilizamos la función constructora
+    payload = _build_project_payload(
+        nombre=nombre_base,
+        datos_pozo=datos_pozo,
+        casing=casing,
+        tubing=tubing,
+        anulares=anulares,
+        accesorios=accesorios,
+        disparos=disparos,
+        unidades=unidades,
+        warnings=warnings,
+        anotaciones=anotaciones,
+        elevacion=elevacion
+    )
+    
+    # Convertir a string JSON y enviar
+    return dict(content=json.dumps(payload, indent=2, ensure_ascii=False), filename=nombre_archivo)
 
 # ---------------------------------------------------
 # 1. Lógica para botón "NUEVO"
