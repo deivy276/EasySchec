@@ -1,0 +1,14 @@
+Figura_id,Tipo_accesorio,Forma,Offset_x,Altura_relativa_m,Color_linea,Color_relleno,Mostrar_texto
+Packer,Packer,rombo,0,5,#E63946,"rgba(230,57,70,0.6)",True
+Colgador,Colgador,cuadrado,0,2,#6C757D,"rgba(108,117,125,0.6)",True
+SSSV,SSSV,triangulo,0.05,1.5,#FD7E14,"rgba(253,126,20,0.7)",True
+SlidingSleeve,SlidingSleeve,rectangulo,0.05,1.5,#0D6EFD,"rgba(13,110,253,0.6)",True
+Niple,Niple,rectangulo,0.03,1,#20C997,"rgba(32,201,151,0.6)",False
+Tapón,Tapón,triangulo,0.05,1,#6F42C1,"rgba(111,66,193,0.7)",True
+GasLiftMandrel,GasLiftMandrel,circulo,0.08,1.8,#198754,"rgba(25,135,84,0.6)",True
+Sensor,Sensor,circulo,-0.08,1.5,#0DCAF0,"rgba(13,202,240,0.7)",True
+ESP,ESP,rectangulo,0.1,15,#FF006E,"rgba(255,0,110,0.6)",True
+Ancla,Ancla,rombo,-0.05,2.5,#343A40,"rgba(52,58,64,0.7)",True
+Centralizador,Centralizador,cuadrado,-0.03,0.8,#FFC107,"rgba(255,193,7,0.7)",False
+CirculatingValve,CirculatingValve,triangulo,0.05,1.2,#6610F2,"rgba(102,16,242,0.6)",True
+Zapata,,,,,,,

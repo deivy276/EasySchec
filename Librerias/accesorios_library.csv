@@ -1,0 +1,19 @@
+Nombre_base,Tipo,String_sugerido,OD_pulg,ID_pulg,Longitud_m,Figura_id,Notas
+Packer 9 5/8 x 7,Packer,Tubing,7,6,5,packer_simple,"Packer de producción asentado en liner 7\ dentro de casing 9 5/8\"""""
+Packer 7 x 4 1/2,Packer,Tubing,4.5,3.5,4.5,packer_simple,"Packer slim para completación 4 1/2\""
+Packer 5 1/2 x 3 1/2"""
+Colgador de liner 13 3/8 x 9 5/8,Colgador,Casing,13.375,12.375,3.5,packer_simple,"Colgador de liner 9 5/8\ en casing 13 3/8\"""""
+Colgador de tubing 3 1/2 en 9 5/8,Colgador,Casing,3.5,2.5,1.5,packer_simple,"Colgador de tubing 3 1/2\ en cabezal de producción"""
+SSSV 2 7/8,SSSV,Tubing,2.875,1.875,1.3,sssv_lateral,"Válvula de seguridad subsuperficial para tubing 2 7/8\""
+SSSV 3 1/2"""
+Sliding sleeve 3 1/2,SlidingSleeve,Tubing,3.5,2.5,1,sssv_lateral,"Camisa deslizante para control de flujo en 3 1/2\""
+Niple perfil X 2 7/8"""
+Niple perfil X 3 1/2,Niple,Tubing,3.5,2.5,0.8,sssv_lateral,Niple perfil tipo X para tapones wireline
+Niple perfil Y 3 1/2,Niple,Tubing,3.5,2.5,0.8,sssv_lateral,Niple perfil tipo Y para tapones de prueba
+Tapón permanente 3 1/2,Tapón,Tubing,3.5,2.5,0.7,sssv_lateral,Tapón permanente asentado en niple perfil
+Tapón recuperable 3 1/2,Tapón,Tubing,3.5,2.5,0.7,sssv_lateral,Tapón recuperable para pruebas de integridad
+Mandril gas lift 1.5 en 2 7/8,GasLiftMandrel,Tubing,2.875,1.875,1.8,sssv_lateral,"Mandril de gas lift de bolsillo lateral 1.5\""
+Mandril gas lift 1.5 en 3 1/2"""
+Válvula de circulación 3 1/2,CirculatingValve,Tubing,3.5,2.5,1.2,sssv_lateral,Válvula de circulación / kill
+Sensor permanente 7,Sensor,Casing,7,6,1.5,sssv_lateral,"Sensor permanente de presión / temperatura en casing 7\""
+Sensor permanente 9 5/8"""

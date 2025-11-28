@@ -1,0 +1,19 @@
+nombre_fluido,tipo,densidad_min_ppg,densidad_max_ppg,densidad_ref_ppg
+Agua,Liquido,8.3,8.4,8.34
+Agua de Perforación,Liquido,8.5,10,9.2
+Agua de Mar,Liquido,9.3,9.8,9.5
+Salmuera NaCl,Liquido,10.3,10.8,10.5
+Salmuera KCl,Liquido,10.8,11.3,11
+Salmuera CaCl2,Liquido,11.4,11.9,11.6
+Salmuera CaBr2,Liquido,14,14.4,14.2
+Salmuera ZnBr2,Liquido,19,19.5,19.2
+Formiato de potasio,Liquido,10.8,11.2,11
+Diésel / Aceite base,Liquido,6.7,7.2,6.9
+Aceite crudo,Liquido,7.2,7.4,7.3
+Lodo base agua,Liquido,9.8,10.2,10
+Lodo base aceite,Liquido,9.8,10.2,10
+Nitrógeno gas,Gas,0.01,0.03,0.02
+Aire,Gas,0.05,0.09,0.07
+Espuma nitrógeno,Espuma,4,5,4.5
+Espuma nitrógeno ,Espuma,3,4,3.5
+Cemento,Solido,1,5,5
